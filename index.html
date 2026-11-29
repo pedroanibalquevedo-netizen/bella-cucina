@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173b32"><meta name="description" content="Gestión de BELLA CUCINA">
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css">
+<title>BELLA CUCINA | Gestión</title>
+</head>
+<body>
+<div id="login" class="login-wrap">
+  <div class="login-card"><div class="brand-mark">BC</div><h1>BELLA CUCINA</h1><p>Gestión gastronómica</p>
+  <label>Usuario<select id="loginUser"><option value="admin">Administrador</option><option value="empleado">Empleado</option></select></label>
+  <label>Clave<input id="loginPass" type="password" placeholder="Clave de acceso"></label>
+  <button id="loginBtn" class="primary wide">Ingresar</button><small>Demo inicial: admin / bella123 · empleado / cocina123</small><div id="loginError" class="error"></div></div>
+</div>
+<div id="app" class="app hidden">
+<aside class="sidebar"><div class="brand"><div class="brand-mark">BC</div><div><b>BELLA CUCINA</b><small>GESTIÓN 1.0</small></div></div>
+<nav id="nav">
+<button class="nav-btn active" data-page="dashboard">▦ <span>Inicio</span></button>
+<button class="nav-btn" data-page="orders">▤ <span>Pedidos</span></button>
+<button class="nav-btn" data-page="products">🍽 <span>Productos</span></button>
+<button class="nav-btn" data-page="stock">▣ <span>Stock</span></button>
+<button class="nav-btn" data-page="cash">＄ <span>Caja</span></button>
+<button class="nav-btn" data-page="expenses">↘ <span>Gastos</span></button>
+<button class="nav-btn" data-page="reports">▥ <span>Reportes</span></button>
+<button class="nav-btn admin-only" data-page="users">♙ <span>Usuarios</span></button>
+</nav><div class="side-bottom"><span id="userLabel"></span><button id="logoutBtn" class="ghost">Cerrar sesión</button><small>Los datos se guardan en este dispositivo.</small></div></aside>
+<main class="main"><header class="topbar"><div><div class="eyebrow">PANEL DE CONTROL</div><h2 id="pageTitle">Resumen del negocio</h2></div><div class="top-actions"><span id="offlineStatus" class="status">● Sin conexión</span><span id="today"></span></div></header>
+<section id="page-dashboard" class="page active">
+<div class="welcome"><div><h3>¡Hola! Bienvenido a BELLA CUCINA</h3><p>Este es el resumen de actividad de hoy.</p></div><button class="primary" data-go="orders">＋ Nuevo pedido</button></div>
+<div class="stats"><article class="stat"><span>Ventas de hoy</span><strong id="dSales">$0</strong><small>Pedidos entregados</small></article><article class="stat"><span>Pedidos activos</span><strong id="dActive">0</strong><small>En preparación o pendientes</small></article><article class="stat"><span>Gastos de hoy</span><strong id="dExpenses">$0</strong><small>Gastos registrados</small></article><article class="stat"><span>Productos con poco stock</span><strong id="dLow">0</strong><small>Stock igual o menor al mínimo</small></article></div>
+<div class="panel"><div class="panel-head"><h3>Últimos pedidos</h3><button class="text-btn" data-go="orders">Ver todos →</button></div><div id="recentOrders" class="table-wrap"></div></div>
+</section>
+<section id="page-orders" class="page"><div class="toolbar"><div><p class="muted">Administrá pedidos de mostrador, WhatsApp y delivery.</p></div><button class="primary" id="newOrderBtn">＋ Nuevo pedido</button></div><div class="filters"><input id="orderSearch" placeholder="Buscar por número o cliente"><select id="orderFilter"><option value="">Todos los estados</option><option>Pendiente</option><option>Preparando</option><option>Listo</option><option>Entregado</option><option>Cancelado</option></select></div><div class="panel"><div id="ordersTable" class="table-wrap"></div></div></section>
+<section id="page-products" class="page"><div class="toolbar"><p class="muted">Menú, precios de venta y costo estimado.</p><button class="primary admin-only" id="addProductBtn">＋ Agregar producto</button></div><div class="panel"><div id="productsTable" class="table-wrap"></div></div></section>
+<section id="page-stock" class="page"><div class="toolbar"><p class="muted">Inventario de productos terminados.</p><button class="primary admin-only" id="stockAdjustBtn">± Ajustar stock</button></div><div class="panel"><div id="stockTable" class="table-wrap"></div></div></section>
+<section id="page-cash" class="page"><div class="stats"><article class="stat"><span>Estado de caja</span><strong id="cashState">Cerrada</strong><small id="cashSince">Sin apertura</small></article><article class="stat"><span>Efectivo esperado</span><strong id="cashExpected">$0</strong><small>Según movimientos registrados</small></article></div><div class="toolbar"><button class="primary" id="openCashBtn">Abrir caja</button><button class="secondary" id="closeCashBtn">Cerrar caja</button></div><div class="panel"><div class="panel-head"><h3>Movimientos</h3></div><div id="cashTable" class="table-wrap"></div></div></section>
+<section id="page-expenses" class="page"><div class="toolbar"><p class="muted">Registrá compras, servicios, delivery y otros egresos.</p><button class="primary" id="addExpenseBtn">＋ Registrar gasto</button></div><div class="panel"><div id="expensesTable" class="table-wrap"></div></div></section>
+<section id="page-reports" class="page"><div class="stats"><article class="stat"><span>Ventas totales</span><strong id="rSales">$0</strong></article><article class="stat"><span>Costos estimados</span><strong id="rCosts">$0</strong></article><article class="stat"><span>Gastos registrados</span><strong id="rExpenses">$0</strong></article><article class="stat"><span>Resultado estimado</span><strong id="rProfit">$0</strong></article></div><div class="panel"><div class="panel-head"><h3>Rentabilidad por producto</h3><button id="exportBtn" class="secondary">Exportar CSV</button></div><div id="profitTable" class="table-wrap"></div></div><p class="note">El resultado es una estimación: ventas menos costo unitario configurado y gastos registrados. No reemplaza la contabilidad ni la facturación fiscal.</p></section>
+<section id="page-users" class="page"><div class="panel"><h3>Usuarios de demostración</h3><p>Administrador: puede administrar productos, stock, caja, gastos y usuarios.</p><p>Empleado: puede registrar y actualizar pedidos. En esta versión inicial los usuarios son locales y las claves son demostrativas.</p><div class="user-row"><b>Administrador</b><span>admin</span><span>bella123</span></div><div class="user-row"><b>Empleado</b><span>empleado</span><span>cocina123</span></div></div></section>
+<footer> BELLA CUCINA · Gestión 1.0 · Prototipo inicial</footer>
+</main></div>
+<div id="modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h3 id="modalTitle"></h3><button id="modalClose" class="icon-btn">✕</button></div><div id="modalBody"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body></html>

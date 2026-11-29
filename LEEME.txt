@@ -1,0 +1,23 @@
+BELLA CUCINA 1.0 — PROTOTIPO FUNCIONAL
+
+CONTENIDO
+- index.html: interfaz
+- styles.css: diseño adaptable
+- app.js: lógica y almacenamiento local
+- manifest.json y sw.js: base para instalación PWA y caché offline
+
+CÓMO PROBAR
+1. Descomprimí la carpeta.
+2. Abrí index.html en Chrome o Edge.
+3. Ingresá con:
+   Administrador: admin / bella123
+   Empleado: empleado / cocina123
+4. Los datos de demostración se guardan en el almacenamiento local del navegador.
+
+IMPORTANTE SOBRE EL ALCANCE
+Esta entrega es un prototipo local para validar el flujo de trabajo. No tiene todavía servidor ni sincronización entre dispositivos. La información permanece en el navegador/dispositivo donde se carga. Para sincronizar computadora y celulares, compartir usuarios y proteger datos se debe implementar una API y base de datos central con autenticación, HTTPS y copias de seguridad.
+El modo offline mediante service worker requiere publicar la aplicación en un sitio HTTPS (o ejecutarla en localhost); abrir index.html como archivo permite probar el funcionamiento local, pero no instala el service worker.
+La impresión genera un ticket imprimible desde la ventana del navegador; no requiere impresora configurada para probar la vista.
+Las claves incluidas son demostrativas: deben cambiarse antes de cualquier uso real.
+Los productos y precios precargados son ficticios. Reemplazalos por los reales.
+No es un sistema de facturación electrónica AFIP/ARCA ni reemplaza comprobantes fiscales.

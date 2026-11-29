@@ -1,0 +1,9 @@
+{
+  "name": "BELLA CUCINA Gestión",
+  "short_name": "BELLA CUCINA",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#173b32",
+  "icons": []
+}
