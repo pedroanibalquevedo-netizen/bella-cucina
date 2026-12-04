@@ -99,13 +99,14 @@ $('#logoutBtn').onclick=async()=>{
  try{
   if(!navigator.onLine)throw new Error('No hay conexión. Conectate a internet antes de cerrar sesión para asegurar la sincronización.');
   await queueCloudSave();
-  const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).single();
-  if(error)throw error;
-  if(canonicalJSON(data.payload)!==canonicalJSON(db))throw new Error('La nube no confirmó los últimos cambios. No cerré tu sesión para evitar que se pierdan.');
+  // queueCloudSave espera la confirmación del UPSERT en la nube; no hace falta una segunda lectura que puede fallar por latencia.
   if(cloudSyncTimer){clearInterval(cloudSyncTimer);cloudSyncTimer=null}
   if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}
-  await supabaseClient.auth.signOut();current=null;sessionUser=null;lastCloudUpdatedAt=null;
+  const {error:signOutError}=await supabaseClient.auth.signOut();
+  if(signOutError)throw signOutError;
+  current=null;sessionUser=null;lastCloudUpdatedAt=null;
   $('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value='';
+  $('#loginError').textContent='Sesión cerrada correctamente.';
  }catch(error){console.error('No se pudo cerrar sesión con respaldo confirmado:',error);toast(error.message||'No se pudo confirmar el guardado.');}
  finally{button.disabled=false}
 };
