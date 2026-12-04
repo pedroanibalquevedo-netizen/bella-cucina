@@ -9,7 +9,7 @@ const seed={products:[
 orders:[],expenses:[],cash:{open:false,opening:0,openedAt:null,movements:[]},users:[{name:"Administrador",user:"admin",role:"admin"},{name:"Empleado",user:"empleado",role:"employee"}],nextOrder:1001};
 let db=load(), current=null, sessionUser=null, saveQueue=Promise.resolve(), cloudChannel=null, cloudSyncTimer=null, lastCloudUpdatedAt=null, cloudRefreshBusy=false;
 function load(){try{return JSON.parse(localStorage.getItem('bellaDB'))||structuredClone(seed)}catch(e){return structuredClone(seed)}}
-function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render();if(sessionUser)queueCloudSave()}
+function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render();if(sessionUser)queueCloudSave().catch(error=>{console.error('Error al sincronizar:',error);$('#offlineStatus').textContent='● Error al sincronizar';toast('No se pudo guardar en la nube. No cierres sesión todavía.')})}
 async function loadCloudState(){
  const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).maybeSingle();
  if(error)throw error;
@@ -21,14 +21,19 @@ async function loadCloudState(){
  }
 }
 function queueCloudSave(){
- saveQueue=saveQueue.then(async()=>{
-  if(!sessionUser||!navigator.onLine)return;
+ const snapshot=JSON.parse(JSON.stringify(db));
+ const userId=sessionUser?.id;
+ saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+  if(!userId||!navigator.onLine)throw new Error('Sin conexión o sesión cerrada: los cambios siguen solo en este dispositivo.');
   const stamp=new Date().toISOString();
-  const {data,error}=await supabaseClient.from('app_state').upsert({id:1,payload:db,updated_by:sessionUser.id,updated_at:stamp}).select('updated_at').single();
-  if(error){$('#offlineStatus').textContent='● Error al sincronizar';console.error('Error al guardar en la nube:',error);toast('No se pudo sincronizar. Revisá la conexión.');return}
-  lastCloudUpdatedAt=data?.updated_at||stamp;
+  const {data,error}=await supabaseClient.from('app_state').upsert({id:1,payload:snapshot,updated_by:userId,updated_at:stamp},{onConflict:'id'}).select('updated_at').single();
+  if(error)throw error;
+  if(!data?.updated_at)throw new Error('Supabase no confirmó la fecha de guardado.');
+  lastCloudUpdatedAt=data.updated_at;
   $('#offlineStatus').textContent='● Sincronizado';
- }).catch(error=>{console.error(error);$('#offlineStatus').textContent='● Error al sincronizar'});
+  return data;
+ });
+ return saveQueue;
 }
 async function refreshCloudState(){
  if(!sessionUser||!navigator.onLine||cloudRefreshBusy)return;
@@ -84,7 +89,21 @@ async function login(){
  }finally{$('#loginBtn').disabled=false;$('#loginBtn').textContent='Ingresar'}
 }
 $('#loginBtn').onclick=login;$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
-$('#logoutBtn').onclick=async()=>{if(cloudSyncTimer){clearInterval(cloudSyncTimer);cloudSyncTimer=null}if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}try{await saveQueue}catch(e){console.error('Error esperando la sincronización antes de cerrar sesión:',e)}await supabaseClient.auth.signOut();current=null;sessionUser=null;lastCloudUpdatedAt=null;$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value=''};
+$('#logoutBtn').onclick=async()=>{
+ const button=$('#logoutBtn');button.disabled=true;
+ try{
+  if(!navigator.onLine)throw new Error('No hay conexión. Conectate a internet antes de cerrar sesión para asegurar la sincronización.');
+  await queueCloudSave();
+  const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).single();
+  if(error)throw error;
+  if(JSON.stringify(data.payload)!==JSON.stringify(db))throw new Error('La nube no confirmó los últimos cambios. No cerré tu sesión para evitar que se pierdan.');
+  if(cloudSyncTimer){clearInterval(cloudSyncTimer);cloudSyncTimer=null}
+  if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}
+  await supabaseClient.auth.signOut();current=null;sessionUser=null;lastCloudUpdatedAt=null;
+  $('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value='';
+ }catch(error){console.error('No se pudo cerrar sesión con respaldo confirmado:',error);toast(error.message||'No se pudo confirmar el guardado.');}
+ finally{button.disabled=false}
+};
 function showPage(p){$$('.page').forEach(x=>x.classList.remove('active'));$('#page-'+p).classList.add('active');$$('.nav-btn').forEach(x=>x.classList.toggle('active',x.dataset.page===p));$('#pageTitle').textContent=({dashboard:'Resumen del negocio',orders:'Pedidos',products:'Productos',stock:'Inventario',cash:'Caja',expenses:'Gastos',reports:'Reportes',users:'Usuarios'})[p];render()}
 $$('#nav .nav-btn').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$$('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));
 function modal(title,html,onSave){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('#modalClose').onclick=closeModal;$('#modalCancel')?.addEventListener('click',closeModal);$('#modalSave')?.addEventListener('click',()=>{if(onSave()!==false)closeModal()})}
