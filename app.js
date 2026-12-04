@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const money=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Number(n)||0);
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const seed={products:[
 {id:1,name:"Milanesa napolitana",category:"Milanesas",price:8500,cost:3900,stock:12,min:4,active:true},
 {id:2,name:"Hamburguesa completa",category:"Hamburguesas",price:7200,cost:3100,stock:18,min:5,active:true},
@@ -30,7 +30,22 @@ function addOrder(){let lines=[];modal('Nuevo pedido',`<div class="form-grid">
 $('#addLine').onclick=()=>{let p=db.products.find(x=>x.id==$('#oProduct').value),q=Math.max(1,Number($('#oQty').value));if(!p)return;let existing=lines.find(x=>x.productId===p.id);if(existing)existing.qty+=q;else lines.push({productId:p.id,name:p.name,price:p.price,cost:p.cost,qty:q});$('#lineList').innerHTML=lines.map(l=>`<div class="user-row"><span>${esc(l.name)} × ${l.qty}</span><b>${money(l.price*l.qty)}</b></div>`).join('');};
 }
 $('#newOrderBtn').onclick=addOrder;
-function updateStatus(id,status){let o=db.orders.find(x=>x.id===id);if(!o)return;if(status==='Entregado'&&o.status!=='Entregado'){for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p&&p.stock<l.qty){toast('Stock insuficiente: '+p.name);return}}for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p)p.stock-=l.qty}if(db.cash.open){db.cash.movements.push({date:new Date().toISOString(),type:'Ingreso',detail:'Pedido #'+id+' · '+o.pay,amount:o.total})}}o.status=status;save();toast('Pedido actualizado')}
+function updateStatus(id,status){
+let o=db.orders.find(x=>x.id===id);if(!o)return;
+const wasDelivered=o.status==='Entregado',willDeliver=status==='Entregado';
+if(willDeliver&&!wasDelivered&&!o.stockDeducted){
+ for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p&&p.stock<l.qty){toast('Stock insuficiente: '+p.name);return}}
+ for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p)p.stock-=l.qty}
+ o.stockDeducted=true;
+ if(o.pay==='Efectivo'&&db.cash.open)db.cash.movements.push({date:new Date().toISOString(),type:'Ingreso',detail:'Pedido #'+id+' · Efectivo',amount:o.total});
+}
+if(status==='Cancelado'&&wasDelivered&&o.stockDeducted){
+ for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p)p.stock+=l.qty}
+ o.stockDeducted=false;
+ if(o.pay==='Efectivo'&&db.cash.open)db.cash.movements.push({date:new Date().toISOString(),type:'Egreso',detail:'Anulación pedido #'+id,amount:o.total});
+}
+o.status=status;save();toast('Pedido actualizado');
+}
 function orderRows(list){if(!list.length)return '<p class="muted">Todavía no hay pedidos registrados.</p>';return `<table><thead><tr><th>N° / Fecha</th><th>Cliente</th><th>Canal</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${list.map(o=>`<tr><td><b>#${o.id}</b><br><small>${fmtDate(o.date)}</small></td><td>${esc(o.client)}</td><td>${esc(o.channel)}</td><td>${money(o.total)}</td><td><span class="pill ${o.status==='Pendiente'?'warn':o.status==='Cancelado'?'red':''}">${o.status}</span></td><td><select class="action status-select" data-id="${o.id}">${['Pendiente','Preparando','Listo','Entregado','Cancelado'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select><button class="action" data-ticket="${o.id}">Ticket</button></td></tr>`).join('')}</tbody></table>`}
 function renderOrders(){let q=($('#orderSearch')?.value||'').toLowerCase(),f=$('#orderFilter')?.value||'';let arr=db.orders.filter(o=>(!f||o.status===f)&&(`${o.id} ${o.client}`.toLowerCase().includes(q)));$('#ordersTable').innerHTML=orderRows(arr);$$('.status-select').forEach(s=>s.onchange=()=>updateStatus(Number(s.dataset.id),s.value));$$('[data-ticket]').forEach(b=>b.onclick=()=>ticket(Number(b.dataset.ticket)))}
 $('#orderSearch').oninput=renderOrders;$('#orderFilter').onchange=renderOrders;
