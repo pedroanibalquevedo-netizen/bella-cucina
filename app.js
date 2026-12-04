@@ -157,34 +157,26 @@ function addExpense(){modal('Registrar gasto',`<label>Concepto<input id="eName" 
 $('#addExpenseBtn').onclick=addExpense;function renderExpenses(){$('#expensesTable').innerHTML=db.expenses.length?`<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Pago</th><th>Importe</th></tr></thead><tbody>${db.expenses.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${esc(e.name)}</td><td>${e.category}</td><td>${e.pay}</td><td>${money(e.amount)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No hay gastos registrados.</p>'}
 function renderReports(){let delivered=db.orders.filter(o=>o.status==='Entregado'),sales=delivered.reduce((a,o)=>a+o.total,0),costs=delivered.reduce((a,o)=>a+o.lines.reduce((s,l)=>s+l.cost*l.qty,0),0),expenses=db.expenses.reduce((a,e)=>a+e.amount,0);$('#rSales').textContent=money(sales);$('#rCosts').textContent=money(costs);$('#rExpenses').textContent=money(expenses);$('#rProfit').textContent=money(sales-costs-expenses);$('#profitTable').innerHTML=`<table><thead><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>Margen</th><th>Margen %</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}</td><td>${money(p.price)}</td><td>${money(p.cost)}</td><td>${money(p.price-p.cost)}</td><td>${p.price?Math.round((p.price-p.cost)/p.price*100):0}%</td></tr>`).join('')}</tbody></table>`}
 let backupObjectUrl=null;
-async function downloadLocalBackup(){
+function downloadLocalBackup(){
  try{
+  // El respaldo se construye con los datos locales actuales sin cerrar sesión ni modificar la nube.
   const payload={app:'BELLA CUCINA',formatVersion:1,exportedAt:new Date().toISOString(),data:db};
   const json=JSON.stringify(payload,null,2);
   const filename='bella-cucina-respaldo-'+today()+'.json';
-  const blob=new Blob([json],{type:'application/json'});
-  const file=new File([blob],filename,{type:'application/json'});
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   toast('Elegí “Guardar en Archivos” para conservar tu respaldo.');
-   await navigator.share({files:[file],title:'Respaldo BELLA CUCINA',text:'Copia de seguridad de BELLA CUCINA'});
-   return;
-  }
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
   if(backupObjectUrl)URL.revokeObjectURL(backupObjectUrl);
   backupObjectUrl=URL.createObjectURL(blob);
   const links=[$('#backupDownloadLink'),$('#backupDownloadLinkSide')].filter(Boolean);
   links.forEach(link=>{
-   link.href=backupObjectUrl;link.download=filename;
-   link.textContent='TOCÁ ACÁ PARA DESCARGAR EL RESPALDO';
-   link.classList.remove('hidden');link.style.display='block';
-   link.setAttribute('aria-label','Descargar respaldo de BELLA CUCINA');
+   link.href=backupObjectUrl;
+   link.download=filename;
+   link.textContent='TOCÁ ACÁ PARA GUARDAR TU RESPALDO';
+   link.classList.remove('hidden');
+   link.style.display='block';
+   link.setAttribute('aria-label','Guardar respaldo de BELLA CUCINA');
   });
-  const direct=document.createElement('a');
-  direct.href=backupObjectUrl;direct.download=filename;
-  direct.setAttribute('aria-label','Descargar respaldo');
-  document.body.appendChild(direct);direct.click();direct.remove();
-  toast('Respaldo listo. Si no se descargó, tocá el enlace visible.');
+  toast('Respaldo preparado. Tocá el enlace que apareció para guardarlo.');
  }catch(error){
-  if(error&&error.name==='AbortError'){toast('No se guardó el respaldo. Volvé a tocar el botón para intentarlo.');return}
   console.error('Error preparando respaldo',error);
   alert('No se pudo preparar el respaldo: '+(error.message||error));
  }
