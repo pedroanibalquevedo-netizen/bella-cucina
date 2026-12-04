@@ -33,16 +33,17 @@ $('#newOrderBtn').onclick=addOrder;
 function updateStatus(id,status){
 let o=db.orders.find(x=>x.id===id);if(!o)return;
 const wasDelivered=o.status==='Entregado',willDeliver=status==='Entregado';
+if(willDeliver&&!wasDelivered&&o.pay==='Efectivo'&&!db.cash.open){toast('Abrí la caja antes de entregar un pedido abonado en efectivo');return}
 if(willDeliver&&!wasDelivered&&!o.stockDeducted){
  for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p&&p.stock<l.qty){toast('Stock insuficiente: '+p.name);return}}
  for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p)p.stock-=l.qty}
  o.stockDeducted=true;
- if(o.pay==='Efectivo'&&db.cash.open)db.cash.movements.push({date:new Date().toISOString(),type:'Ingreso',detail:'Pedido #'+id+' · Efectivo',amount:o.total});
+ if(o.pay==='Efectivo')db.cash.movements.push({date:new Date().toISOString(),type:'Ingreso',detail:'Pedido #'+id+' · Efectivo',amount:o.total});
 }
-if(status==='Cancelado'&&wasDelivered&&o.stockDeducted){
+if(wasDelivered&&!willDeliver&&o.stockDeducted){
  for(let l of o.lines){let p=db.products.find(x=>x.id===l.productId);if(p)p.stock+=l.qty}
  o.stockDeducted=false;
- if(o.pay==='Efectivo'&&db.cash.open)db.cash.movements.push({date:new Date().toISOString(),type:'Egreso',detail:'Anulación pedido #'+id,amount:o.total});
+ if(o.pay==='Efectivo'&&db.cash.open)db.cash.movements.push({date:new Date().toISOString(),type:'Egreso',detail:'Reversión pedido #'+id,amount:o.total});
 }
 o.status=status;save();toast('Pedido actualizado');
 }
