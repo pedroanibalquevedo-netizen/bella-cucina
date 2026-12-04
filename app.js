@@ -198,6 +198,37 @@ function downloadLocalBackup(){
  }
 }
 $('#backupBtn').onclick=downloadLocalBackup;$('#preLoginBackupBtn').onclick=downloadLocalBackup;
+
+async function resetBusinessData(){
+ const button=$('#resetBusinessBtn');
+ if(!sessionUser||current!=='admin'){toast('Solo un administrador puede reiniciar los datos.');return}
+ if(!navigator.onLine){toast('Conectate a internet antes de reiniciar los datos.');return}
+ const accepted=confirm('¿Reiniciar BELLA CUCINA? Se borrarán TODOS los pedidos, gastos y movimientos/cierres de caja. Se conservarán todos los productos y su stock, precios y costos, y también los usuarios. Esta acción no se puede deshacer.');
+ if(!accepted)return;
+ button.disabled=true;button.textContent='Reiniciando…';
+ const previous=JSON.parse(JSON.stringify(db));
+ try{
+  await saveQueue;
+  db.orders=[];
+  db.expenses=[];
+  db.cash={open:false,opening:0,openedAt:null,movements:[]};
+  db.nextOrder=1001;
+  localStorage.setItem('bellaDB',JSON.stringify(db));
+  render();
+  await queueCloudSave();
+  toast('Reinicio confirmado y sincronizado. Los productos quedaron intactos.');
+ }catch(error){
+  db=previous;
+  localStorage.setItem('bellaDB',JSON.stringify(db));
+  render();
+  console.error('No se pudo completar el reinicio:',error);
+  toast('No se pudo confirmar el reinicio. Los datos anteriores se conservaron.');
+ }finally{
+  button.disabled=false;button.textContent='Reiniciar pedidos y caja';
+ }
+}
+$('#resetBusinessBtn').onclick=resetBusinessData;
+
 $('#exportBtn').onclick=()=>{let rows=[['Producto','Precio','Costo','Margen'],...db.products.map(p=>[p.name,p.price,p.cost,p.price-p.cost])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='bella-cucina-rentabilidad.csv';a.click();URL.revokeObjectURL(a.href)};
 function renderDashboard(){let d=today(),del=db.orders.filter(o=>o.status==='Entregado'&&o.date.slice(0,10)===d),sales=del.reduce((a,o)=>a+o.total,0),expenses=db.expenses.filter(e=>e.date.slice(0,10)===d).reduce((a,e)=>a+e.amount,0);$('#dSales').textContent=money(sales);$('#dActive').textContent=db.orders.filter(o=>['Pendiente','Preparando','Listo'].includes(o.status)).length;$('#dExpenses').textContent=money(expenses);$('#dLow').textContent=db.products.filter(p=>p.active&&p.stock<=p.min).length;$('#recentOrders').innerHTML=orderRows(db.orders.slice(0,5))}
 function render(){if(!current)return;renderDashboard();renderOrders();renderProducts();renderStock();renderCash();renderExpenses();renderReports()}
