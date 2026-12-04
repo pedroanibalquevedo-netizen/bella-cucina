@@ -13,6 +13,7 @@
   <label>Contraseña<input id="loginPass" type="password" autocomplete="current-password" placeholder="Tu contraseña"></label>
   <button id="loginBtn" class="primary wide">Ingresar</button>
   <button id="preLoginBackupBtn" class="secondary wide" type="button">Descargar respaldo de este dispositivo</button>
+  <a id="backupDownloadLink" class="secondary wide hidden" style="display:block;text-align:center;text-decoration:none;padding:13px;border-radius:9px;font-weight:700;margin-top:10px" href="#" download>Descargar archivo de respaldo</a>
   <small>Hacé el respaldo antes del primer ingreso a la nube para conservar los datos de este dispositivo.</small><small>Ingresá con el correo y contraseña de tu usuario de BELLA CUCINA.</small><div id="loginError" class="error"></div></div>
 </div>
 <div id="app" class="app hidden">
@@ -26,7 +27,8 @@
 <button class="nav-btn" data-page="expenses">↘ <span>Gastos</span></button>
 <button class="nav-btn" data-page="reports">▥ <span>Reportes</span></button>
 <button class="nav-btn admin-only" data-page="users">♙ <span>Usuarios</span></button>
-</nav><div class="side-bottom"><span id="userLabel"></span><button id="backupBtn" class="ghost admin-only">Descargar respaldo</button><button id="logoutBtn" class="ghost">Cerrar sesión</button><small>Los datos se sincronizan con la nube cuando hay conexión.</small></div></aside>
+</nav><div class="side-bottom"><span id="userLabel"></span><button id="backupBtn" class="ghost admin-only">Descargar respaldo</button>
+<a id="backupDownloadLinkSide" class="ghost admin-only hidden" style="display:block;text-align:center;text-decoration:none;padding:10px;border-radius:9px" href="#" download>Descargar archivo de respaldo</a><button id="logoutBtn" class="ghost">Cerrar sesión</button><small>Los datos se sincronizan con la nube cuando hay conexión.</small></div></aside>
 <main class="main"><header class="topbar"><div class="topbar-heading"><div class="logo-slot logo-slot-header"><img src="logo-bella-cucina.jpg" alt="Logo BELLA CUCINA"></div><div><div class="eyebrow">PANEL DE CONTROL</div><h2 id="pageTitle">Resumen del negocio</h2></div></div><div class="top-actions"><span id="offlineStatus" class="status">● Sin conexión</span><span id="today"></span></div></header>
 <section id="page-dashboard" class="page active">
 <div class="welcome"><div><h3>¡Hola! Bienvenido a BELLA CUCINA</h3><p>Este es el resumen de actividad de hoy.</p></div><button class="primary" data-go="orders">＋ Nuevo pedido</button></div>
