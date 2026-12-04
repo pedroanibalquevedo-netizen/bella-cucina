@@ -1,10 +1,11 @@
-BELLA CUCINA 1.0 — PROTOTIPO FUNCIONAL
+BELLA CUCINA 1.1 — IDENTIDAD VISUAL PREPARADA
 
 CONTENIDO
 - index.html: interfaz
 - styles.css: diseño adaptable
 - app.js: lógica y almacenamiento local
-- manifest.json y sw.js: base para instalación PWA y caché offline
+- manifest.json, sw.js e icon.svg: base para instalación PWA, ícono y caché offline
+- La interfaz usa bordó, crema y dorado, con espacios reservados para incorporar el logo original en inicio de sesión, menú y encabezado.
 
 CÓMO PROBAR
 1. Descomprimí la carpeta.
@@ -20,4 +21,12 @@ El modo offline mediante service worker requiere publicar la aplicación en un s
 La impresión genera un ticket imprimible desde la ventana del navegador; no requiere impresora configurada para probar la vista.
 Las claves incluidas son demostrativas: deben cambiarse antes de cualquier uso real.
 Los productos y precios precargados son ficticios. Reemplazalos por los reales.
+El espacio del logo es provisional: todavía no contiene el archivo de marca original.
 No es un sistema de facturación electrónica AFIP/ARCA ni reemplaza comprobantes fiscales.
+
+
+ACTUALIZACIÓN 1.2
+- Incluye el logo oficial proporcionado por el usuario en acceso, encabezado y menú.
+- Ícono de aplicación actualizado con el logo.
+- Conserva la interfaz bordó, crema y dorado.
+- Para publicar: reemplazar los archivos del repositorio por el contenido de esta carpeta.

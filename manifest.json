@@ -1,9 +1,16 @@
 {
-  "name": "BELLA CUCINA Gestión",
+  "name": "BELLA CUCINA · Gestión gastronómica",
   "short_name": "BELLA CUCINA",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f6f4ee",
-  "theme_color": "#173b32",
-  "icons": []
+  "background_color": "#faf5ed",
+  "theme_color": "#5b1e2d",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
