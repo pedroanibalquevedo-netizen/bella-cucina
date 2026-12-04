@@ -1,4 +1,4 @@
-const CACHE='bella-cucina-v1-19';
+const CACHE='bella-cucina-v1-20';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./supabase-config.js','./manifest.json','./icon.svg','./icon-512.png','./logo-bella-cucina.jpg'];
 self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)))});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith('bella-cucina-')&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim()})()));
