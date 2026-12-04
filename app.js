@@ -7,29 +7,55 @@ const seed={products:[
 {id:3,name:"Combo familiar",category:"Combos",price:18900,cost:9200,stock:6,min:2,active:true},
 {id:4,name:"Papas fritas",category:"Guarniciones",price:3500,cost:1100,stock:20,min:5,active:true}],
 orders:[],expenses:[],cash:{open:false,opening:0,openedAt:null,movements:[]},users:[{name:"Administrador",user:"admin",role:"admin"},{name:"Empleado",user:"empleado",role:"employee"}],nextOrder:1001};
-let db=load(), current=null, sessionUser=null, saveQueue=Promise.resolve(), cloudChannel=null;
+let db=load(), current=null, sessionUser=null, saveQueue=Promise.resolve(), cloudChannel=null, cloudSyncTimer=null, lastCloudUpdatedAt=null, cloudRefreshBusy=false;
 function load(){try{return JSON.parse(localStorage.getItem('bellaDB'))||structuredClone(seed)}catch(e){return structuredClone(seed)}}
 function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render();if(sessionUser)queueCloudSave()}
 async function loadCloudState(){
- const {data,error}=await supabaseClient.from('app_state').select('payload').eq('id',1).maybeSingle();
+ const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).maybeSingle();
  if(error)throw error;
- if(data&&data.payload){db=data.payload;localStorage.setItem('bellaDB',JSON.stringify(db))}
- else{const {error:insertError}=await supabaseClient.from('app_state').insert({id:1,payload:db,updated_by:sessionUser.id});if(insertError)throw insertError}
+ if(data&&data.payload){db=data.payload;lastCloudUpdatedAt=data.updated_at||null;localStorage.setItem('bellaDB',JSON.stringify(db))}
+ else{
+  const {data:created,error:insertError}=await supabaseClient.from('app_state').insert({id:1,payload:db,updated_by:sessionUser.id,updated_at:new Date().toISOString()}).select('updated_at').single();
+  if(insertError)throw insertError;
+  lastCloudUpdatedAt=created?.updated_at||null;
+ }
 }
 function queueCloudSave(){
  saveQueue=saveQueue.then(async()=>{
   if(!sessionUser||!navigator.onLine)return;
-  const {error}=await supabaseClient.from('app_state').upsert({id:1,payload:db,updated_by:sessionUser.id});
-  if(error){$('#offlineStatus').textContent='● Error al sincronizar';console.error(error);return}
+  const stamp=new Date().toISOString();
+  const {data,error}=await supabaseClient.from('app_state').upsert({id:1,payload:db,updated_by:sessionUser.id,updated_at:stamp}).select('updated_at').single();
+  if(error){$('#offlineStatus').textContent='● Error al sincronizar';console.error('Error al guardar en la nube:',error);toast('No se pudo sincronizar. Revisá la conexión.');return}
+  lastCloudUpdatedAt=data?.updated_at||stamp;
   $('#offlineStatus').textContent='● Sincronizado';
  }).catch(error=>{console.error(error);$('#offlineStatus').textContent='● Error al sincronizar'});
+}
+async function refreshCloudState(){
+ if(!sessionUser||!navigator.onLine||cloudRefreshBusy)return;
+ cloudRefreshBusy=true;
+ try{
+  await saveQueue;
+  const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).maybeSingle();
+  if(error)throw error;
+  if(data?.payload&&data.updated_at&&data.updated_at!==lastCloudUpdatedAt){
+   const remoteTime=Date.parse(data.updated_at)||0,localTime=Date.parse(lastCloudUpdatedAt||'')||0;
+   if(remoteTime>localTime){db=data.payload;localStorage.setItem('bellaDB',JSON.stringify(db));lastCloudUpdatedAt=data.updated_at;render();$('#offlineStatus').textContent='● Datos actualizados';}
+  }
+ }catch(error){console.error('Error al actualizar desde la nube:',error);$('#offlineStatus').textContent='● Error al sincronizar'}
+ finally{cloudRefreshBusy=false}
 }
 function subscribeCloud(){
  if(cloudChannel)supabaseClient.removeChannel(cloudChannel);
  cloudChannel=supabaseClient.channel('bella-cucina-state')
  .on('postgres_changes',{event:'*',schema:'public',table:'app_state',filter:'id=eq.1'},payload=>{
-  if(payload.new){db=payload.new.payload;localStorage.setItem('bellaDB',JSON.stringify(db));render();$('#offlineStatus').textContent='● Datos actualizados';toast('Datos actualizados desde la nube')}
+  if(payload.new&&payload.new.updated_at!==lastCloudUpdatedAt){
+   db=payload.new.payload;lastCloudUpdatedAt=payload.new.updated_at||null;localStorage.setItem('bellaDB',JSON.stringify(db));render();$('#offlineStatus').textContent='● Datos actualizados';toast('Datos actualizados desde la nube')
+  }
  }).subscribe();
+ if(cloudSyncTimer)clearInterval(cloudSyncTimer);
+ cloudSyncTimer=setInterval(refreshCloudState,5000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloudState()});
+ window.addEventListener('focus',refreshCloudState);
 }
 function toast(t){let el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
 function fmtDate(d){return new Date(d).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}
@@ -58,7 +84,7 @@ async function login(){
  }finally{$('#loginBtn').disabled=false;$('#loginBtn').textContent='Ingresar'}
 }
 $('#loginBtn').onclick=login;$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
-$('#logoutBtn').onclick=async()=>{if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}await supabaseClient.auth.signOut();current=null;sessionUser=null;$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value=''};
+$('#logoutBtn').onclick=async()=>{if(cloudSyncTimer){clearInterval(cloudSyncTimer);cloudSyncTimer=null}if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}await supabaseClient.auth.signOut();current=null;sessionUser=null;lastCloudUpdatedAt=null;$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value=''};
 function showPage(p){$$('.page').forEach(x=>x.classList.remove('active'));$('#page-'+p).classList.add('active');$$('.nav-btn').forEach(x=>x.classList.toggle('active',x.dataset.page===p));$('#pageTitle').textContent=({dashboard:'Resumen del negocio',orders:'Pedidos',products:'Productos',stock:'Inventario',cash:'Caja',expenses:'Gastos',reports:'Reportes',users:'Usuarios'})[p];render()}
 $$('#nav .nav-btn').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$$('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));
 function modal(title,html,onSave){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('#modalClose').onclick=closeModal;$('#modalCancel')?.addEventListener('click',closeModal);$('#modalSave')?.addEventListener('click',()=>{if(onSave()!==false)closeModal()})}
