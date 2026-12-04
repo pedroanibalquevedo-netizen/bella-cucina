@@ -7,14 +7,58 @@ const seed={products:[
 {id:3,name:"Combo familiar",category:"Combos",price:18900,cost:9200,stock:6,min:2,active:true},
 {id:4,name:"Papas fritas",category:"Guarniciones",price:3500,cost:1100,stock:20,min:5,active:true}],
 orders:[],expenses:[],cash:{open:false,opening:0,openedAt:null,movements:[]},users:[{name:"Administrador",user:"admin",role:"admin"},{name:"Empleado",user:"empleado",role:"employee"}],nextOrder:1001};
-let db=load(), current=null;
+let db=load(), current=null, sessionUser=null, saveQueue=Promise.resolve(), cloudChannel=null;
 function load(){try{return JSON.parse(localStorage.getItem('bellaDB'))||structuredClone(seed)}catch(e){return structuredClone(seed)}}
-function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render()}
+function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render();if(sessionUser)queueCloudSave()}
+async function loadCloudState(){
+ const {data,error}=await supabaseClient.from('app_state').select('payload').eq('id',1).maybeSingle();
+ if(error)throw error;
+ if(data&&data.payload){db=data.payload;localStorage.setItem('bellaDB',JSON.stringify(db))}
+ else{const {error:insertError}=await supabaseClient.from('app_state').insert({id:1,payload:db,updated_by:sessionUser.id});if(insertError)throw insertError}
+}
+function queueCloudSave(){
+ saveQueue=saveQueue.then(async()=>{
+  if(!sessionUser||!navigator.onLine)return;
+  const {error}=await supabaseClient.from('app_state').upsert({id:1,payload:db,updated_by:sessionUser.id});
+  if(error){$('#offlineStatus').textContent='● Error al sincronizar';console.error(error);return}
+  $('#offlineStatus').textContent='● Sincronizado';
+ }).catch(error=>{console.error(error);$('#offlineStatus').textContent='● Error al sincronizar'});
+}
+function subscribeCloud(){
+ if(cloudChannel)supabaseClient.removeChannel(cloudChannel);
+ cloudChannel=supabaseClient.channel('bella-cucina-state')
+ .on('postgres_changes',{event:'*',schema:'public',table:'app_state',filter:'id=eq.1'},payload=>{
+  if(payload.new){db=payload.new.payload;localStorage.setItem('bellaDB',JSON.stringify(db));render();$('#offlineStatus').textContent='● Datos actualizados';toast('Datos actualizados desde la nube')}
+ }).subscribe();
+}
 function toast(t){let el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
 function fmtDate(d){return new Date(d).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function login(){let u=$('#loginUser').value,p=$('#loginPass').value;let ok=(u==='admin'&&p==='bella123')||(u==='empleado'&&p==='cocina123');if(!ok){$('#loginError').textContent='Usuario o clave incorrectos.';return}current=u;$('#login').classList.add('hidden');$('#app').classList.remove('hidden');$('#userLabel').textContent=u==='admin'?'Administrador':'Empleado';$$('.admin-only').forEach(x=>x.classList.toggle('hidden',u!=='admin'));showPage('dashboard')}
-$('#loginBtn').onclick=login;$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('#logoutBtn').onclick=()=>{current=null;$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value=''};
+async function login(){
+ $('#loginError').textContent='';
+ const email=$('#loginEmail').value.trim(),password=$('#loginPass').value;
+ if(!email||!password){$('#loginError').textContent='Ingresá tu correo y contraseña.';return}
+ $('#loginBtn').disabled=true;$('#loginBtn').textContent='Ingresando…';
+ try{
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  sessionUser=data.user;
+  const {data:profile,error:profileError}=await supabaseClient.from('user_profiles').select('display_name,role').eq('user_id',sessionUser.id).single();
+  if(profileError)throw profileError;
+  if(profile.role!=='admin')throw new Error('Esta etapa está habilitada para administradores. El acceso de empleados se incorporará después.');
+  current='admin';await loadCloudState();
+  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  $('#userLabel').textContent=profile.display_name||sessionUser.email;
+  $$('.admin-only').forEach(x=>x.classList.remove('hidden'));
+  $('#offlineStatus').textContent='● Conectado a la nube';
+  subscribeCloud();showPage('dashboard');
+ }catch(error){
+  console.error(error);$('#loginError').textContent=error.message||'No se pudo iniciar sesión.';
+  if(sessionUser){await supabaseClient.auth.signOut();sessionUser=null}
+ }finally{$('#loginBtn').disabled=false;$('#loginBtn').textContent='Ingresar'}
+}
+$('#loginBtn').onclick=login;$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+$('#logoutBtn').onclick=async()=>{if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}await supabaseClient.auth.signOut();current=null;sessionUser=null;$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#loginPass').value=''};
 function showPage(p){$$('.page').forEach(x=>x.classList.remove('active'));$('#page-'+p).classList.add('active');$$('.nav-btn').forEach(x=>x.classList.toggle('active',x.dataset.page===p));$('#pageTitle').textContent=({dashboard:'Resumen del negocio',orders:'Pedidos',products:'Productos',stock:'Inventario',cash:'Caja',expenses:'Gastos',reports:'Reportes',users:'Usuarios'})[p];render()}
 $$('#nav .nav-btn').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$$('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));
 function modal(title,html,onSave){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('#modalClose').onclick=closeModal;$('#modalCancel')?.addEventListener('click',closeModal);$('#modalSave')?.addEventListener('click',()=>{if(onSave()!==false)closeModal()})}
@@ -62,8 +106,11 @@ function renderCash(){let c=db.cash,expected=c.opening+c.movements.filter(m=>m.t
 function addExpense(){modal('Registrar gasto',`<label>Concepto<input id="eName" placeholder="Ej. compra de bebidas"></label><div class="form-grid"><label>Categoría<select id="eCat"><option>Mercadería</option><option>Servicios</option><option>Delivery</option><option>Sueldos</option><option>Alquiler</option><option>Otros</option></select></label><label>Importe ($)<input id="eAmount" type="number" min="1"></label></div><label>Forma de pago<select id="ePay"><option>Efectivo</option><option>Transferencia</option><option>Débito</option></select></label><div class="modal-actions"><button id="modalCancel" class="secondary">Cancelar</button><button id="modalSave" class="primary">Guardar gasto</button></div>`,()=>{let amount=+$('#eAmount').value;if(amount<=0){toast('Ingresá un importe válido');return false}let e={name:$('#eName').value||'Gasto',category:$('#eCat').value,amount,pay:$('#ePay').value,date:new Date().toISOString()};db.expenses.unshift(e);if(db.cash.open&&e.pay==='Efectivo')db.cash.movements.push({date:e.date,type:'Egreso',detail:e.name,amount});save();toast('Gasto registrado')})}
 $('#addExpenseBtn').onclick=addExpense;function renderExpenses(){$('#expensesTable').innerHTML=db.expenses.length?`<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Pago</th><th>Importe</th></tr></thead><tbody>${db.expenses.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${esc(e.name)}</td><td>${e.category}</td><td>${e.pay}</td><td>${money(e.amount)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No hay gastos registrados.</p>'}
 function renderReports(){let delivered=db.orders.filter(o=>o.status==='Entregado'),sales=delivered.reduce((a,o)=>a+o.total,0),costs=delivered.reduce((a,o)=>a+o.lines.reduce((s,l)=>s+l.cost*l.qty,0),0),expenses=db.expenses.reduce((a,e)=>a+e.amount,0);$('#rSales').textContent=money(sales);$('#rCosts').textContent=money(costs);$('#rExpenses').textContent=money(expenses);$('#rProfit').textContent=money(sales-costs-expenses);$('#profitTable').innerHTML=`<table><thead><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>Margen</th><th>Margen %</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}</td><td>${money(p.price)}</td><td>${money(p.cost)}</td><td>${money(p.price-p.cost)}</td><td>${p.price?Math.round((p.price-p.cost)/p.price*100):0}%</td></tr>`).join('')}</tbody></table>`}
+function downloadLocalBackup(){const payload={app:'BELLA CUCINA',formatVersion:1,exportedAt:new Date().toISOString(),data:db};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='bella-cucina-respaldo-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);toast('Respaldo descargado. Guardalo en un lugar seguro.')}$('#backupBtn').onclick=downloadLocalBackup;$('#preLoginBackupBtn').onclick=downloadLocalBackup;
 $('#exportBtn').onclick=()=>{let rows=[['Producto','Precio','Costo','Margen'],...db.products.map(p=>[p.name,p.price,p.cost,p.price-p.cost])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='bella-cucina-rentabilidad.csv';a.click();URL.revokeObjectURL(a.href)};
 function renderDashboard(){let d=today(),del=db.orders.filter(o=>o.status==='Entregado'&&o.date.slice(0,10)===d),sales=del.reduce((a,o)=>a+o.total,0),expenses=db.expenses.filter(e=>e.date.slice(0,10)===d).reduce((a,e)=>a+e.amount,0);$('#dSales').textContent=money(sales);$('#dActive').textContent=db.orders.filter(o=>['Pendiente','Preparando','Listo'].includes(o.status)).length;$('#dExpenses').textContent=money(expenses);$('#dLow').textContent=db.products.filter(p=>p.active&&p.stock<=p.min).length;$('#recentOrders').innerHTML=orderRows(db.orders.slice(0,5))}
 function render(){if(!current)return;renderDashboard();renderOrders();renderProducts();renderStock();renderCash();renderExpenses();renderReports()}
-$('#today').textContent=new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});$('#offlineStatus').textContent=navigator.onLine?'● Conectado · datos locales':'● Sin conexión · modo local';window.addEventListener('online',()=>$('#offlineStatus').textContent='● Conectado · datos locales');window.addEventListener('offline',()=>$('#offlineStatus').textContent='● Sin conexión · modo local');
+$('#today').textContent=new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});$('#offlineStatus').textContent=navigator.onLine?'● Esperando inicio de sesión':'● Sin conexión · cambios locales';
+window.addEventListener('online',()=>{if(sessionUser)queueCloudSave();else $('#offlineStatus').textContent='● Conectado'});
+window.addEventListener('offline',()=>$('#offlineStatus').textContent='● Sin conexión · cambios locales');
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
