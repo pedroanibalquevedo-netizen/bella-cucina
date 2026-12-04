@@ -28,7 +28,7 @@ function subscribeCloud(){
  if(cloudChannel)supabaseClient.removeChannel(cloudChannel);
  cloudChannel=supabaseClient.channel('bella-cucina-state')
  .on('postgres_changes',{event:'*',schema:'public',table:'app_state',filter:'id=eq.1'},payload=>{
-  if(payload.new&&payload.new.updated_by!==sessionUser?.id){db=payload.new.payload;localStorage.setItem('bellaDB',JSON.stringify(db));render();$('#offlineStatus').textContent='● Datos actualizados';toast('Datos actualizados desde otro dispositivo')}
+  if(payload.new){db=payload.new.payload;localStorage.setItem('bellaDB',JSON.stringify(db));render();$('#offlineStatus').textContent='● Datos actualizados';toast('Datos actualizados desde la nube')}
  }).subscribe();
 }
 function toast(t){let el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
