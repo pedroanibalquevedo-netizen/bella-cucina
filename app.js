@@ -49,7 +49,7 @@ async function login(){
   current='admin';await loadCloudState();
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#userLabel').textContent=profile.display_name||sessionUser.email;
-  $('.admin-only').forEach(x=>x.classList.remove('hidden'));
+  $$('.admin-only').forEach(x=>x.classList.remove('hidden'));
   $('#offlineStatus').textContent='● Conectado a la nube';
   subscribeCloud();showPage('dashboard');
  }catch(error){
