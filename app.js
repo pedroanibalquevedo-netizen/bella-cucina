@@ -196,7 +196,7 @@ function render(){if(!current)return;renderDashboard();renderOrders();renderProd
 $('#today').textContent=new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});$('#offlineStatus').textContent=navigator.onLine?'● Esperando inicio de sesión':'● Sin conexión · cambios locales';
 window.addEventListener('online',()=>{if(sessionUser)queueCloudSave();else $('#offlineStatus').textContent='● Conectado'});
 window.addEventListener('offline',()=>$('#offlineStatus').textContent='● Sin conexión · cambios locales');
-if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(registration=>registration.update()).catch(error=>console.warn('No se pudo actualizar el service worker:',error));
 
 // Recuperar automáticamente la sesión guardada cuando se actualiza o reabre la aplicación.
 (async()=>{
