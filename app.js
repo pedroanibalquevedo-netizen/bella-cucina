@@ -66,6 +66,19 @@ function subscribeCloud(){
 function toast(t){let el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
 function fmtDate(d){return new Date(d).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function activateSession(user){
+ sessionUser=user;
+ const {data:profile,error:profileError}=await supabaseClient.from('user_profiles').select('display_name,role').eq('user_id',sessionUser.id).single();
+ if(profileError)throw profileError;
+ if(profile.role!=='admin')throw new Error('Esta etapa está habilitada para administradores. El acceso de empleados se incorporará después.');
+ current='admin';
+ await loadCloudState();
+ $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+ $('#userLabel').textContent=profile.display_name||sessionUser.email;
+ $$('.admin-only').forEach(x=>x.classList.remove('hidden'));
+ $('#offlineStatus').textContent='● Conectado a la nube';
+ subscribeCloud();showPage('dashboard');
+}
 async function login(){
  $('#loginError').textContent='';
  const email=$('#loginEmail').value.trim(),password=$('#loginPass').value;
@@ -74,19 +87,10 @@ async function login(){
  try{
   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
   if(error)throw error;
-  sessionUser=data.user;
-  const {data:profile,error:profileError}=await supabaseClient.from('user_profiles').select('display_name,role').eq('user_id',sessionUser.id).single();
-  if(profileError)throw profileError;
-  if(profile.role!=='admin')throw new Error('Esta etapa está habilitada para administradores. El acceso de empleados se incorporará después.');
-  current='admin';await loadCloudState();
-  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
-  $('#userLabel').textContent=profile.display_name||sessionUser.email;
-  $$('.admin-only').forEach(x=>x.classList.remove('hidden'));
-  $('#offlineStatus').textContent='● Conectado a la nube';
-  subscribeCloud();showPage('dashboard');
+  await activateSession(data.user);
  }catch(error){
   console.error(error);$('#loginError').textContent=error.message||'No se pudo iniciar sesión.';
-  if(sessionUser){await supabaseClient.auth.signOut();sessionUser=null}
+  current=null;sessionUser=null;
  }finally{$('#loginBtn').disabled=false;$('#loginBtn').textContent='Ingresar'}
 }
 $('#loginBtn').onclick=login;$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
@@ -193,3 +197,20 @@ $('#today').textContent=new Date().toLocaleDateString('es-AR',{weekday:'short',d
 window.addEventListener('online',()=>{if(sessionUser)queueCloudSave();else $('#offlineStatus').textContent='● Conectado'});
 window.addEventListener('offline',()=>$('#offlineStatus').textContent='● Sin conexión · cambios locales');
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// Recuperar automáticamente la sesión guardada cuando se actualiza o reabre la aplicación.
+(async()=>{
+ try{
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  if(data.session?.user){
+   $('#loginBtn').disabled=true;$('#loginBtn').textContent='Recuperando sesión…';
+   await activateSession(data.session.user);
+  }
+ }catch(error){
+  console.error('No se pudo recuperar la sesión:',error);
+  $('#loginError').textContent='No se pudo recuperar la sesión. Revisá la conexión e ingresá nuevamente.';
+ }finally{
+  $('#loginBtn').disabled=false;$('#loginBtn').textContent='Ingresar';
+ }
+})();
