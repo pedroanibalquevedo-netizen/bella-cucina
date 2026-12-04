@@ -9,6 +9,7 @@ const seed={products:[
 orders:[],expenses:[],cash:{open:false,opening:0,openedAt:null,movements:[]},users:[{name:"Administrador",user:"admin",role:"admin"},{name:"Empleado",user:"empleado",role:"employee"}],nextOrder:1001};
 let db=load(), current=null, sessionUser=null, saveQueue=Promise.resolve(), cloudChannel=null, cloudSyncTimer=null, lastCloudUpdatedAt=null, cloudRefreshBusy=false;
 function load(){try{return JSON.parse(localStorage.getItem('bellaDB'))||structuredClone(seed)}catch(e){return structuredClone(seed)}}
+function canonicalJSON(value){if(Array.isArray(value))return '['+value.map(canonicalJSON).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalJSON(value[k])).join(',')+'}';return JSON.stringify(value)}
 function save(){localStorage.setItem('bellaDB',JSON.stringify(db));render();if(sessionUser)queueCloudSave().catch(error=>{console.error('Error al sincronizar:',error);$('#offlineStatus').textContent='● Error al sincronizar';toast('No se pudo guardar en la nube. No cierres sesión todavía.')})}
 async function loadCloudState(){
  const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).maybeSingle();
@@ -96,7 +97,7 @@ $('#logoutBtn').onclick=async()=>{
   await queueCloudSave();
   const {data,error}=await supabaseClient.from('app_state').select('payload,updated_at').eq('id',1).single();
   if(error)throw error;
-  if(JSON.stringify(data.payload)!==JSON.stringify(db))throw new Error('La nube no confirmó los últimos cambios. No cerré tu sesión para evitar que se pierdan.');
+  if(canonicalJSON(data.payload)!==canonicalJSON(db))throw new Error('La nube no confirmó los últimos cambios. No cerré tu sesión para evitar que se pierdan.');
   if(cloudSyncTimer){clearInterval(cloudSyncTimer);cloudSyncTimer=null}
   if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null}
   await supabaseClient.auth.signOut();current=null;sessionUser=null;lastCloudUpdatedAt=null;
